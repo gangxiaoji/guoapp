@@ -4,12 +4,12 @@
 
 # 小果影视
 
-Flutter 多端独立影视应用，手机、平板、电脑和电视分别适配
+Android TV / 电视盒子专用影视应用（遥控焦点导航，只维护 TV 版）
 
-[![Release](https://img.shields.io/github/v/release/Xanerix/guoapp?style=flat-square&color=3d4656)](../../releases)
+[![Release](https://img.shields.io/github/v/release/gangxiaoji/guoapp?style=flat-square&color=3d4656)](../../releases)
 [![License](https://img.shields.io/badge/license-GPL--3.0-3d4656?style=flat-square)](LICENSE)
 ![Flutter](https://img.shields.io/badge/Flutter-3.47.9-02569B?style=flat-square&logo=flutter&logoColor=white)
-![Platforms](https://img.shields.io/badge/platform-Android%20%7C%20iOS%20%7C%20Windows%20%7C%20macOS-8fa3bc?style=flat-square)
+![Platforms](https://img.shields.io/badge/platform-Android%20TV-8fa3bc?style=flat-square)
 
 [下载](#安装) · [功能](#功能) · [使用说明](#使用说明) · [隐私](#检查更新与使用统计) · [开发](#开发)
 
@@ -17,7 +17,16 @@ Flutter 多端独立影视应用，手机、平板、电脑和电视分别适配
 
 ---
 
-本项目改编自 [fish2018](https://github.com/fish2018) 的源码。安装包内置红果站源，其余站源以模块形式在 **我的 › 模块** 安装，操作见 [使用说明](#使用说明)。
+> [!IMPORTANT]
+> **本仓库只维护 TV 版。**
+>
+> 本仓库（gangxiaoji/guoapp）是自有维护仓，只发布 Android TV / 电视盒子版，不发布手机、Windows、iOS、macOS 版。正式包按设备架构拆成两个 APK：64 位 `arm64-v8a` 和 32 位 `armeabi-v7a`，请按盒子架构选对应包，装错架构会提示 `INSTALL_FAILED_NO_MATCHING_ABIS` 无法安装。最低 Android 7.0（API 24），Android 9 可安装。
+>
+> 正式包使用本仓库自有包名 `com.guoapp.tv` 和自有签名证书（SHA-256：`C1:42:EF:FE:92:61:FD:12:A4:16:8B:C4:D5:87:85:8D:20:13:81:21:63:FF:D2:C4:00:B4:3C:F0:B4:07:56:2F`）。因此不能覆盖安装上游官方签名包，也不能覆盖之前用上游包名 `com.guoapp.app` + 临时 Debug 签名的测试包；升级这类旧包前请先卸载旧包再装正式包，之后同签名正式包之间可覆盖升级。
+>
+> 下载请到本仓库 [Releases](../../releases)。代码基础来自上游 [jiaguoliang2022/guoapp](https://github.com/jiaguoliang2022/guoapp)（原项目改编自 fish2018），按 GPL-3.0 发布。
+
+本项目改编自 [fish2018](https://github.com/fish2018) 的源码，代码基础来自 [jiaguoliang2022/guoapp](https://github.com/jiaguoliang2022/guoapp)。安装包内置红果站源，其余站源以模块形式在 **我的 › 模块** 安装，操作见 [使用说明](#使用说明)。
 
 > [!WARNING]
 > 项目处于开发阶段，不对用户数据做担保，数据可能在版本更新时丢失。
@@ -68,34 +77,21 @@ Flutter 多端独立影视应用，手机、平板、电脑和电视分别适配
 
 ## 安装
 
-在 [Releases](../../releases) 下载对应平台的包，文件名以 `guoapp-` 开头。
+只提供 Android TV / 电视盒子版，下载在 [Releases](../../releases)，文件名以 `guoapp-tv-` 开头。按盒子 CPU 架构选包，两个包不能混装：
 
-| 平台 | 安装包 |
-| --- | --- |
-| Android 7.0+ | arm64-v8a / armeabi-v7a / x86_64 三种 APK，按设备架构选择（大多数手机选 arm64-v8a）；同一签名可覆盖升级，旧证书版本需卸载重装 |
-| Android TV / 电视盒子 | 独立电视版 `*-tv-*-arm64-v8a.apk`（老盒子选 `*-tv-*-armeabi-v7a.apk`），安装包名「小果影视TV」，固定电视界面与遥控焦点；与手机版共用同一包名，两者只能装一个 |
-| Windows 10/11 x64 | 安装包 `*-setup.exe`，默认安装到当前用户、无需管理员权限；或便携 ZIP，解压后运行 `guoapp.exe`，保留所有 DLL 与 `data` 目录；便携版的设置、记录、缓存和默认下载都存在程序旁的 `userdata` 目录，删掉该目录则改回存到系统用户目录 |
-| iOS 15.5+ | 未签名 IPA，需自行签名或用 iloader 等工具侧载；AltStore / SideStore 用户可添加下方更新源自动检测更新 |
-| macOS 12+ | 通用 dmg（Apple 芯片与 Intel），打开后拖入「应用程序」；未经公证，首次打开前需解除隔离（见下方） |
+| 设备 | 安装包 | 说明 |
+| --- | --- | --- |
+| 64 位 Android TV / 盒子（ARM64） | `guoapp-tv-*-arm64-v8a.apk` | 大多数新盒子选这个 |
+| 32 位 Android TV / 老盒子（ARMv7） | `guoapp-tv-*-armeabi-v7a.apk` | 老 32 位盒子选这个，Android 9 老电视也优先试此包 |
+
+- 最低要求：Android 7.0（API 24）及以上；电视界面固定横屏，遥控方向键 / 确定 / 返回操作，带电视桌面图标（Leanback）。
+- 正式包名：`com.guoapp.tv`；应用名「糖果TV」。
+- 正式签名证书 SHA-256：`C1:42:EF:FE:92:61:FD:12:A4:16:8B:C4:D5:87:85:8D:20:13:81:21:63:FF:D2:C4:00:B4:3C:F0:B4:07:56:2F`
+- 覆盖升级：只能用同包名、同证书的正式包覆盖；上游官方包、旧测试包（`com.guoapp.app` + 临时 Debug 签名）签名不同，请先卸载再装本正式包。
+- 本仓库不提供手机版、Windows、iOS、macOS 安装包。
 
 > [!TIP]
-> Android 安装提示 `INSTALL_FAILED_NO_MATCHING_ABIS` 表示 APK 与设备架构不匹配，请换对应架构的安装包。
-
-> [!IMPORTANT]
-> macOS 首次打开前在终端执行：
->
-> ```sh
-> xattr -dr com.apple.quarantine /Applications/小果影视.app
-> ```
-
-### iOS 侧载更新源
-
-AltStore / SideStore 在「Sources」里添加以下地址后，应用内会直接提示新版本：
-
-- 正式版：`https://github.com/Xanerix/guoapp/releases/latest/download/altstore.json`
-- 每夜测试版：`https://github.com/Xanerix/guoapp/releases/download/app-pre-release/altstore.json`
-
-源里提供的是未签名 IPA，由 AltStore / SideStore 用你自己的签名安装。只有在同一个工具里安装的版本才能直接覆盖升级；换用其他工具或签名会提示签名不匹配，需要先卸载再安装。每夜测试版的构建号高于同版本正式版，从每夜版切回正式版前也需要先卸载。
+> 安装提示 `INSTALL_FAILED_NO_MATCHING_ABIS` 表示 APK 与设备架构不匹配，请换另一个架构（32 / 64 位）的安装包。
 
 ## 使用说明
 
@@ -158,7 +154,7 @@ AltStore / SideStore 在「Sources」里添加以下地址后，应用内会直�
 | 请求 | 发送内容 |
 | --- | --- |
 | 检查更新 | 不发送任何数据，只读取最新版本号。启动时检查一次，有新版时每次启动都会提示，可选择忽略此版本或不再提醒 |
-| 匿名使用统计 | 只发送：首次统计时生成的随机编号（与设备、账号无关）、应用版本号、平台（Android / iOS / Windows / macOS）、构建标识（固定为 `guoapp`） |
+| 匿名使用统计 | 只发送：首次统计时生成的随机编号（与设备、账号无关）、应用版本号、平台（Android TV）、构建标识（固定为 `guoapp`） |
 
 不发送观看记录、追剧、搜索、站源设置或其他任何个人数据，接收端代码见 [`worker/`](worker)。两项都可以在 **设置 › 关于** 分别关闭，关闭后应用不会再发出对应的请求。
 
