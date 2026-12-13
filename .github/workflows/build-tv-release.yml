@@ -1,0 +1,120 @@
+name: Build TV release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-tv:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: native/go.mod
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+      - uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: pub-${{ runner.os }}-
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}
+          restore-keys: gradle-${{ runner.os }}-
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-36"
+          accept-android-sdk-licenses: true
+      - id: cache-ndk
+        uses: actions/cache@v4
+        with:
+          path: /usr/local/lib/android/sdk/ndk/28.2.13676358
+          key: ndk-28.2.13676358-${{ runner.os }}
+      - if: steps.cache-ndk.outputs.cache-hit != 'true'
+        run: sdkmanager 'ndk;28.2.13676358'
+      - name: Decode signing keystore
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/signing"
+          printf %s "$SIGNING_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/signing/release.jks"
+          chmod 600 "$RUNNER_TEMP/signing/release.jks"
+          test -s "$RUNNER_TEMP/signing/release.jks"
+      - name: Build TV arm64-v8a and armeabi-v7a
+        run: python scripts/build_android.py --device tv --abi arm64-v8a --abi armeabi-v7a
+        env:
+          PACKAGE_NAME: ${{ vars.PACKAGE_NAME }}
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/signing/release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          GOPROXY: https://proxy.golang.org,direct
+          GOSUMDB: sum.golang.org
+          PYTHONUTF8: '1'
+          BUNDLED_MODULES: 'bundled-modules/hongguo'
+      - name: Verify APK signatures
+        shell: bash
+        env:
+          CERT_SHA256: ${{ vars.SIGNING_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          expected=$(printf '%s' "$CERT_SHA256" | tr -d ': ' | tr '[:upper:]' '[:lower:]')
+          if [ -z "$expected" ]; then
+            echo "未设置仓库变量 SIGNING_CERT_SHA256，无法确认发布证书。" >&2
+            exit 1
+          fi
+          apksigner=$(find "${ANDROID_HOME}/build-tools" -name apksigner -type f 2>/dev/null | sort | tail -n1 || true)
+          if [ -z "$apksigner" ]; then
+            sdkmanager 'build-tools;35.0.0' >/dev/null
+            apksigner=$(find "${ANDROID_HOME}/build-tools" -name apksigner -type f | sort | tail -n1)
+          fi
+          echo "apksigner：$apksigner"
+          "$apksigner" --version || true
+          count=0
+          for apk in dist/android/*.apk; do
+            count=$((count+1))
+            echo "== $(basename "$apk")"
+            if ! output=$("$apksigner" verify --verbose --min-sdk-version 21 --print-certs "$apk" 2>&1); then
+              printf '%s\n' "$output" >&2
+              echo "APK 签名校验失败，已终止。" >&2
+              exit 1
+            fi
+            printf '%s\n' "$output" | sed '/^WARNING: META-INF\/.* not protected by signature\./d'
+            for scheme in "v1 scheme (JAR signing)" "v2 scheme (APK Signature Scheme v2)" "v3 scheme (APK Signature Scheme v3)"; do
+              if ! printf '%s\n' "$output" | grep -F "Verified using ${scheme}: true" >/dev/null; then
+                echo "APK 缺少 ${scheme} 签名，已终止。" >&2
+                exit 1
+              fi
+            done
+            if ! printf '%s' "$output" | tr -d ':' | tr '[:upper:]' '[:lower:]' | grep "$expected" >/dev/null; then
+              echo "签名证书与发布证书不一致，已终止。" >&2
+              exit 1
+            fi
+          done
+          echo "verified $count APK(s)"
+          test "$count" -eq 2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guoapp-tv-release
+          path: dist/android/*
+          if-no-files-found: error
+          retention-days: 14
